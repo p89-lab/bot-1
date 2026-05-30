@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📊 shi里淘金 · 双账户监控</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#080c14;color:#c8d2e0;min-height:100vh}
+.container{max-width:1500px;margin:0 auto;padding:16px}
+
+/* 顶栏 */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;background:linear-gradient(135deg,#0f1420,#151b2a);border:1px solid #1e293b;border-radius:12px;margin-bottom:14px;flex-wrap:wrap;gap:10px}
+.topbar h1{font-size:20px;display:flex;align-items:center;gap:8px;white-space:nowrap}
+.topbar .badge{padding:4px 12px;border-radius:20px;font-size:12px;font-weight:600}
+.badge-main{background:rgba(59,130,246,0.15);color:#60a5fa}
+.badge-v5{background:rgba(168,85,247,0.15);color:#a78bfa}
+.badge-fg{font-size:18px;padding:6px 14px;border-radius:20px}
+.topbar .links{display:flex;gap:8px}
+.topbar .links a{color:#6b7280;text-decoration:none;font-size:12px;padding:4px 10px;border:1px solid #1e293b;border-radius:6px}
+.topbar .links a:hover{color:#c8d2e0;border-color:#374151}
+
+/* 统计卡片 */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:14px}
+.stat-card{background:#0f1420;border:1px solid #1e293b;border-radius:10px;padding:16px}
+.stat-card .label{font-size:11px;color:#6b7280;text-transform:uppercase;letter-spacing:0.5px}
+.stat-card .value{font-size:24px;font-weight:700;margin-top:4px}
+.stat-card .sub{font-size:11px;color:#6b7280}
+.green{color:#22c55e}.red{color:#ef4444}.blue{color:#60a5fa}.purple{color:#a78bfa}
+
+/* 双栏 */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+@media(max-width:1000px){.two-col{grid-template-columns:1fr}}
+
+.panel{background:#0f1420;border:1px solid #1e293b;border-radius:10px;overflow:hidden}
+.panel-header{padding:14px 18px;border-bottom:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center}
+.panel-header h2{font-size:15px;display:flex;align-items:center;gap:6px}
+.panel-body{padding:14px 18px}
+.panel-balance{font-size:22px;font-weight:700;margin-bottom:2px}
+.panel-positions{font-size:12px;color:#6b7280;margin-bottom:10px}
+
+/* 图表 */
+.chart-box{height:220px;position:relative;margin-bottom:10px}
+
+/* 持仓表 */
+.pos-table{width:100%;font-size:12px;border-collapse:collapse}
+.pos-table th{text-align:left;padding:6px 8px;color:#6b7280;font-weight:500;border-bottom:1px solid #1e293b;font-size:10px}
+.pos-table td{padding:6px 8px;border-bottom:1px solid #141c28}
+.pos-table tr:hover td{background:#141c28}
+.pos-badge{padding:2px 6px;border-radius:3px;font-size:10px;font-weight:600}
+.pos-long{background:rgba(34,197,94,0.12);color:#22c55e}
+.pos-short{background:rgba(239,68,68,0.12);color:#ef4444}
+
+/* 新闻面板 */
+.news-panel{background:#0f1420;border:1px solid #1e293b;border-radius:10px;padding:16px 18px;margin-bottom:14px}
+.news-panel h2{font-size:15px;margin-bottom:10px}
+.news-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.news-item{background:#141c28;border-radius:8px;padding:12px}
+.news-item .ni-label{font-size:10px;color:#6b7280;margin-bottom:4px}
+.news-item .ni-value{font-size:14px;font-weight:600}
+
+.last-update{font-size:11px;color:#374151}
+
+/* 日志面板 */
+.log-panel{background:#080c14;border:1px solid #1e293b;border-radius:10px;overflow:hidden}
+.log-panel .panel-header{cursor:pointer;user-select:none}
+.log-panel .panel-header h2{font-size:14px}
+.log-header-right{display:flex;align-items:center;gap:8px}
+.log-tabs{display:flex;gap:4px}
+.log-tab{padding:3px 10px;border-radius:4px;font-size:11px;background:#141c28;color:#6b7280;border:none;cursor:pointer}
+.log-tab.active{background:rgba(59,130,246,0.2);color:#60a5fa}
+.log-body{max-height:400px;overflow-y:auto;font-family:'SF Mono','Fira Code','Cascadia Code',monospace;font-size:11px;line-height:1.6;padding:8px 14px}
+.log-body .err{color:#ef4444}
+.log-body .warn{color:#f59e0b}
+.log-body .success{color:#22c55e}
+.log-body .info{color:#60a5fa}
+.log-body .normal{color:#9ca3af}
+.log-body .dim{color:#6b7280}
+.log-empty{color:#6b7280;padding:30px;text-align:center;font-size:13px}
+
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:#0f1420}
+::-webkit-scrollbar-thumb{background:#1e293b;border-radius:2px}
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- 顶栏 -->
+<div class="topbar">
+  <h1>📊 shi里淘金 <span style="font-size:14px;color:#f59e0b;">· 双账户</span></h1>
+  <div style="display:flex;align-items:center;gap:10px;">
+    <span class="badge badge-main" id="mainStatus">主账户 ●</span>
+    <span class="badge badge-v5" id="v5Status">V5 ●</span>
+    <span class="badge badge-fg" id="fgBadge" style="background:rgba(245,158,11,0.1);color:#f59e0b;">🧠 加载中</span>
+    <span style="font-size:12px;color:#6b7280;" id="runDay">第-天</span>
+  </div>
+  <div class="links">
+    <a href="/detail">主账户详情</a>
+    <a href="/" style="color:#60a5fa;border-color:#60a5fa;">双账户总览</a>
+  </div>
+</div>
+
+<!-- 统计卡片 -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="label">💰 总资产</div>
+    <div class="value" id="totalBalance">$0</div>
+    <div class="sub">主 <span id="mainBal">$0</span> + V5 <span id="v5Bal">$0</span></div>
+  </div>
+  <div class="stat-card">
+    <div class="label">📈 持仓数</div>
+    <div class="value" id="totalPos">0</div>
+    <div class="sub">主 <span id="mainPos">0</span> + V5 <span id="v5Pos">0</span></div>
+  </div>
+  <div class="stat-card">
+    <div class="label">💵 主账户 PnL</div>
+    <div class="value" id="mainPnl">$0</div>
+    <div class="sub">胜率 <span id="mainWR">0%</span></div>
+  </div>
+  <div class="stat-card">
+    <div class="label">💵 V5 PnL</div>
+    <div class="value" id="v5Pnl">$0</div>
+    <div class="sub">胜率 <span id="v5WR">0%</span></div>
+  </div>
+</div>
+
+<!-- 新闻情报 -->
+<div class="news-panel">
+  <h2>📡 新闻情报中心 <span style="font-size:12px;color:#6b7280;" id="newsUpdate">加载中...</span></h2>
+  <div class="news-grid" id="newsGrid"></div>
+</div>
+
+<!-- BTC 趋势方向指示器 -->
+<div style="margin:0 20px 10px; padding:8px 14px; background:#1a1d2e; border-radius:8px; border:1px solid #2a2d3e; text-align:center;">
+  <span style="font-size:13px;color:#9ca3af;">🌍 BTC 1h 趋势过滤器：</span>
+  <span id="btcTrend" style="font-size:14px;font-weight:bold;margin-left:8px;">⏳ 加载中...</span>
+</div>
+
+<!-- 双栏：主 + V5 -->
+<div class="two-col">
+  <!-- 左：主账户 -->
+  <div class="panel">
+    <div class="panel-header">
+      <h2>🔵 主账户 <span style="font-size:11px;color:#6b7280;">ST信号+ATR风控</span></h2>
+      <span style="font-size:11px;color:#6b7280;" id="mainRefresh">刷新中...</span>
+    </div>
+    <div class="panel-body">
+      <div class="panel-balance" id="mainBalanceDisp">$0.00</div>
+      <div class="panel-positions" id="mainPosInfo">0 持仓 | 0 交易</div>
+      <div class="chart-box"><canvas id="mainChart"></canvas></div>
+      <table class="pos-table">
+        <thead><tr><th>币种</th><th>方向</th><th>数量</th><th>开仓价</th><th>现价</th><th>价值</th><th>PnL</th></tr></thead>
+        <tbody id="mainTbody"><tr><td colspan="7" style="color:#6b7280;">加载中...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 右：V5 -->
+  <div class="panel">
+    <div class="panel-header">
+      <h2>🟣 V5子账户 <span style="font-size:11px;color:#6b7280;">SuperTrend纯</span></h2>
+      <span style="font-size:11px;color:#6b7280;" id="v5Refresh">刷新中...</span>
+    </div>
+    <div class="panel-body">
+      <div class="panel-balance" id="v5BalanceDisp">$0.00</div>
+      <div class="panel-positions" id="v5PosInfo">0 持仓 | 0 交易</div>
+      <div class="chart-box"><canvas id="v5Chart"></canvas></div>
+      <table class="pos-table">
+        <thead><tr><th>币种</th><th>方向</th><th>数量</th><th>开仓价</th><th>现价</th><th>价值</th><th>PnL</th></tr></thead>
+        <tbody id="v5Tbody"><tr><td colspan="7" style="color:#6b7280;">加载中...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 系统日志：双栏 -->
+<div class="two-col">
+  <!-- 主账户日志 -->
+  <div class="log-panel">
+    <div class="panel-header" onclick="toggleLog('mainLog')">
+      <h2>📜 主账户日志</h2>
+      <div class="log-header-right">
+        <div class="log-tabs">
+          <button class="log-tab active" onclick="event.stopPropagation();switchLogTab('main','live',this)">交易</button>
+          <button class="log-tab" onclick="event.stopPropagation();switchLogTab('main','watchdog',this)">看门狗</button>
+        </div>
+        <span style="font-size:11px;color:#6b7280;" id="mainLogTime">--</span>
+      </div>
+    </div>
+    <div class="log-body" id="mainLogBody"><div class="log-empty">加载中...</div></div>
+  </div>
+
+  <!-- V5 日志 -->
+  <div class="log-panel">
+    <div class="panel-header" onclick="toggleLog('v5Log')">
+      <h2>📜 V5子账户日志</h2>
+      <div class="log-header-right">
+        <span style="font-size:11px;color:#6b7280;" id="v5LogTime">--</span>
+      </div>
+    </div>
+    <div class="log-body" id="v5LogBody"><div class="log-empty">加载中...</div></div>
+  </div>
+</div>
+
+<div class="last-update" id="lastUpdate" style="text-align:center;">最后更新: 加载中...</div>
+
+<script>
+let mainChart=null,v5Chart=null;
+
+(function(){
+  const start=new Date('2026-05-26T00:00:00');
+  const diff=Math.floor((new Date()-start)/(24*60*60*1000))+1;
+  document.getElementById('runDay').textContent='第'+diff+'天';
+})();
+
+function fmtP(v){v=Number(v||0);let d=2;if(v>0&&v<0.0001)d=8;else if(v<0.01)d=6;else if(v<1)d=4;return'$'+v.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d})}
+function fmtPn(v){const n=Number(v||0);return(n>=0?'+':'')+'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
+
+async function refresh(){
+  document.getElementById('lastUpdate').textContent='刷新中...';
+  try{
+    const[mSt,mTr,mBa,mN,mH,vSt,vTr,vBa,vH,btc]=await Promise.all([
+      fetch('/api/stats').then(r=>r.json()),
+      fetch('/api/trades').then(r=>r.json()),
+      fetch('/api/balance').then(r=>r.json()),
+      fetch('/api/news').then(r=>r.json()),
+      fetch('/api/health').then(r=>r.json()),
+      fetch('/v5/api/stats').then(r=>r.json()),
+      fetch('/v5/api/trades').then(r=>r.json()),
+      fetch('/v5/api/balance').then(r=>r.json()),
+      fetch('/v5/api/health').then(r=>r.json()),
+      fetch('/api/btc_trend').then(r=>r.json()),
+    ]);
+
+    updateNews(mN);
+    updateBtcTrend(btc);
+    updateMain(mSt,mTr,mBa);
+    updateV5(vSt,vTr,vBa);
+    updateHealth(mH,vH);
+    updateTotals(mSt,vSt);
+
+    document.getElementById('lastUpdate').textContent='最后更新: '+new Date().toLocaleTimeString('zh-CN')+' · 每30秒自动刷新';
+    document.getElementById('mainRefresh').textContent='✓';
+    document.getElementById('v5Refresh').textContent='✓';
+  }catch(e){
+    document.getElementById('lastUpdate').textContent='⚠️ 获取失败, 重试中...';
+    console.error(e);
+  }
+}
+
+function updateTotals(m,v){
+  const tb=(m.latest_balance||0)+(v.latest_balance||0);
+  const tp=(m.open_positions||0)+(v.open_positions||0);
+  document.getElementById('totalBalance').textContent=fmtP(tb);
+  document.getElementById('mainBal').textContent=fmtP(m.latest_balance||0);
+  document.getElementById('v5Bal').textContent=fmtP(v.latest_balance||0);
+  document.getElementById('totalPos').textContent=tp;
+  document.getElementById('mainPos').textContent=m.open_positions||0;
+  document.getElementById('v5Pos').textContent=v.open_positions||0;
+  document.getElementById('mainPnl').textContent=fmtPn(m.total_pnl||0);
+  document.getElementById('mainWR').textContent=(m.win_rate||0)+'%';
+  document.getElementById('v5Pnl').textContent=fmtPn(v.total_pnl||0);
+  document.getElementById('v5WR').textContent=(v.win_rate||0)+'%';
+
+  const mEl=document.getElementById('mainPnl');
+  mEl.className='value '+(m.total_pnl>=0?'green':'red');
+  const vEl=document.getElementById('v5Pnl');
+  vEl.className='value '+(v.total_pnl>=0?'green':'red');
+
+  document.getElementById('mainBalanceDisp').textContent=fmtP(m.latest_balance||0);
+  document.getElementById('v5BalanceDisp').textContent=fmtP(v.latest_balance||0);
+  document.getElementById('mainPosInfo').textContent=(m.open_positions||0)+' 持仓 | '+(m.total_trades||0)+' 交易';
+  document.getElementById('v5PosInfo').textContent=(v.open_positions||0)+' 持仓 | '+(v.total_trades||0)+' 交易';
+}
+
+function updateMain(stats,trades,balance){
+  updateChart('mainChart',mainChart,balance,false,(c)=>{mainChart=c});
+  const tbody=document.getElementById('mainTbody');
+  const open=trades.open||[];
+  if(!open.length){tbody.innerHTML='<tr><td colspan="7" style="color:#6b7280;text-align:center;">暂无持仓</td></tr>';return}
+  tbody.innerHTML=open.slice(0,15).map(t=>{
+    const side=t.side||'LONG';
+    const pnl=t.real_pnl||t.pnl||0;
+    const qty=Number(t.quantity||0);
+    const entry=fmtP(t.entry_price||0);
+    const cur=fmtP(t.current_price||0);
+    const val=fmtP(qty*(t.current_price||0));
+    return`<tr><td>${t.symbol||''}</td><td><span class="pos-badge ${side==='LONG'?'pos-long':'pos-short'}">${side}</span></td><td>${qty.toFixed(qty<1?3:1)}</td><td>${entry}</td><td>${cur}</td><td>${val}</td><td style="color:${pnl>=0?'#22c55e':'#ef4444'}">${fmtPn(pnl)}</td></tr>`;
+  }).join('');
+}
+
+function updateV5(stats,trades,balance){
+  updateChart('v5Chart',v5Chart,balance,true,(c)=>{v5Chart=c});
+  const tbody=document.getElementById('v5Tbody');
+  const open=trades.open||[];
+  if(!open.length){tbody.innerHTML='<tr><td colspan="7" style="color:#6b7280;text-align:center;">暂无持仓</td></tr>';return}
+  tbody.innerHTML=open.slice(0,15).map(t=>{
+    const side=t.side||'LONG';
+    const pnl=t.real_pnl||t.pnl||0;
+    const qty=Number(t.quantity||0);
+    const entry=fmtP(t.entry_price||0);
+    const cur=fmtP(t.current_price||0);
+    const val=fmtP(qty*(t.current_price||0));
+    return`<tr><td>${t.symbol||''}</td><td><span class="pos-badge ${side==='LONG'?'pos-long':'pos-short'}">${side}</span></td><td>${qty.toFixed(qty<1?3:1)}</td><td>${entry}</td><td>${cur}</td><td>${val}</td><td style="color:${pnl>=0?'#22c55e':'#ef4444'}">${fmtPn(pnl)}</td></tr>`;
+  }).join('');
+}
+
+function updateChart(canvasId,chartRef,balanceData,isV5,setRef){
+  if(!balanceData||!balanceData.length)return;
+  const ctx=document.getElementById(canvasId).getContext('2d');
+  const labels=balanceData.slice(-50).map(b=>b.date||'');
+  const data=balanceData.slice(-50).map(b=>b.balance||0);
+  const color=isV5?'#a78bfa':'#60a5fa';
+  if(chartRef){chartRef.destroy()}
+  const c=new Chart(ctx,{
+    type:'line',data:{labels,datasets:[{label:isV5?'V5余额':'主账户余额',data,borderColor:color,backgroundColor:color+'20',fill:true,tension:0.3,pointRadius:0}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{display:false},y:{grid:{color:'#1e293b'},ticks:{color:'#6b7280',callback:v=>'$'+v.toFixed(0)}}}}
+  });
+  setRef(c);
+}
+
+function updateBtcTrend(btc){
+  const el=document.getElementById('btcTrend');
+  if(!btc||!btc.icon){el.textContent='⏳ 计算中...';el.style.color='#9ca3af';return}
+  el.textContent=btc.icon+' '+btc.label;
+  if(btc.state==='trending_up') el.style.color='#22c55e';
+  else if(btc.state==='trending_down') el.style.color='#ef4444';
+  else el.style.color='#eab308';
+}
+
+function updateHealth(main,v5){
+  // 主账户状态徽章
+  const mEl=document.getElementById('mainStatus');
+  if(main&&main.alive){
+    mEl.textContent='主账户 ●';
+    mEl.style.background='rgba(34,197,94,0.15)';
+    mEl.style.color='#22c55e';
+    mEl.title='心跳:'+main.last_seen_sec+'s前 | 止损:'+main.stop_coverage_pct+'% | 在线'+main.uptime_min+'min';
+  }else{
+    mEl.textContent='主账户 ⚠️';
+    mEl.style.background='rgba(239,68,68,0.15)';
+    mEl.style.color='#ef4444';
+    mEl.title='引擎失联!';
+  }
+  
+  // V5状态徽章
+  const vEl=document.getElementById('v5Status');
+  if(v5&&v5.alive){
+    vEl.textContent='V5 ●';
+    vEl.style.background='rgba(168,85,247,0.15)';
+    vEl.style.color='#a78bfa';
+    vEl.title='心跳:'+v5.last_seen_sec+'s前 | 止损:'+v5.stop_coverage_pct+'% | 在线'+v5.uptime_min+'min';
+  }else{
+    vEl.textContent='V5 ⚠️';
+    vEl.style.background='rgba(239,68,68,0.15)';
+    vEl.style.color='#ef4444';
+    vEl.title='引擎失联!';
+  }
+}
+
+function updateNews(news){
+  if(!news){return}
+  const fg=news.fear_greed||{};
+  const fgv=fg.value||50;
+  const fgl=fg.label||'--';
+  const fgc=fgv<=25?'#ef4444':(fgv<=45?'#f59e0b':(fgv<=55?'#6b7280':(fgv<=75?'#22c55e':'#ef4444')));
+  const fge=fgv<=25?'🧊':(fgv<=45?'😨':(fgv<=55?'😐':(fgv<=75?'😎':'🔥')));
+  const fgm=fgv<=25?'1.30':(fgv<=45?'1.15':(fgv<=55?'1.00':(fgv<=75?'0.85':'0.70')));
+  document.getElementById('fgBadge').textContent=fge+' '+fgl+' '+fgv+'/100';
+  document.getElementById('fgBadge').style.color=fgc;
+
+  const events=news.event_warnings||[];
+  const momentum=news.momentum_coins||[];
+  const whales=news.whale_alerts||[];
+
+  let ng='';
+  ng+=`<div class="news-item"><div class="ni-label">🧠 恐惧贪婪</div><div class="ni-value" style="color:${fgc};">${fge} ${fgl} ${fgv}/100</div><div style="font-size:11px;color:#6b7280;">仓位系数 ×${fgm}</div></div>`;
+  ng+=`<div class="news-item"><div class="ni-label">📅 事件日历</div><div class="ni-value" style="color:${events.length?'#f59e0b':'#22c55e'};">${events.length?events[0].msg.substring(0,30):'✅ 无风险事件'}</div></div>`;
+  ng+=`<div class="news-item"><div class="ni-label">📡 新闻动量</div><div class="ni-value" style="color:#a78bfa;">${momentum.length?momentum.map(m=>{const c=m.msg.match(/^(\w+)/);return c?c[1]:'';}).join(', '):'暂无'}</div></div>`;
+  ng+=`<div class="news-item"><div class="ni-label">🐋 鲸鱼警报</div><div class="ni-value" style="color:#60a5fa;">${whales.length?whales[0].msg.substring(0,25):'暂无'}</div></div>`;
+  document.getElementById('newsGrid').innerHTML=ng;
+  document.getElementById('newsUpdate').textContent='';
+}
+
+refresh();
+setInterval(refresh,30000);
+
+// ===== 日志系统 =====
+let mainLogSource='live';
+
+async function fetchLogs(){
+  try{
+    // 主账户交易事件 → 新DB接口
+    const mainResp=await fetch('/api/trades/log?source=main');
+    const mainData=await mainResp.json();
+    updateTradeLog('mainLogBody','mainLogTime',mainData,'main');
+
+    // V5交易事件
+    const v5Resp=await fetch('/api/trades/log?source=v5');
+    const v5Data=await v5Resp.json();
+    updateTradeLog('v5LogBody','v5LogTime',v5Data,'v5');
+  }catch(e){
+    console.error('日志加载失败:',e);
+  }
+}
+
+function updateTradeLog(bodyId,timeId,data,account){
+  const body=document.getElementById(bodyId);
+  const timeEl=document.getElementById(timeId);
+  if(!data||!data.entries||!data.entries.length){
+    body.innerHTML='<div class="log-empty">📭 今日暂无交易事件</div>';
+    timeEl.textContent='--';
+    return;
+  }
+  const now=new Date().toLocaleTimeString('zh-CN');
+  timeEl.textContent=now;
+
+  // 连续重复行压缩
+  let html=`<div class="dim" style="font-size:11px;padding:2px 8px;margin-bottom:4px">📊 今日 ${data.total_trade} 条交易事件 (${data.date})</div>`;
+  let i=0;
+  const entries=data.entries;
+  while(i<entries.length){
+    const cur=entries[i];
+    let count=1;
+    while(i+count<entries.length && entries[i+count].text===cur.text){
+      count++;
+    }
+    const cls=cur.level||'info';
+    const time=cur.time||'';
+    if(count>1){
+      html+=`<div class="log-${cls}">[${time}] ${escHtml(cur.text)} <span class="dim">×${count}</span></div>`;
+    }else{
+      html+=`<div class="log-${cls}">[${time}] ${escHtml(cur.text)}</div>`;
+    }
+    i+=count;
+  }
+  body.innerHTML=html;
+  body.scrollTop=body.scrollHeight;
+}
+
+function escHtml(s){
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function switchLogTab(account,source,btn){
+  if(account==='main'){
+    mainLogSource=source;
+    const tabs=btn.parentElement.querySelectorAll('.log-tab');
+    tabs.forEach(t=>t.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  fetchLogs();
+}
+
+function toggleLog(id){
+  const body=document.getElementById(
+    id==='mainLog'?'mainLogBody':(id==='v5Log'?'v5LogBody':id)
+  );
+  if(body.style.display==='none'){
+    body.style.display='block';
+    fetchLogs();
+  }else{
+    body.style.display='none';
+  }
+}
+
+// 首次加载日志
+fetchLogs();
+// 日志也每30秒刷新
+setInterval(fetchLogs,30000);
+</script>
+</body>
+</html>

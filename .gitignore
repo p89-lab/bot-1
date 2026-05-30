@@ -1,0 +1,66 @@
+# ===== 敏感文件 =====
+.env
+*.key
+*.pem
+*.p12
+
+# ===== Python =====
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+
+# ===== 虚拟环境 =====
+venv/
+.venv/
+env/
+
+# ===== 运行时数据 =====
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.lock
+*.pid
+
+# ===== 运行时状态 =====
+.health_check_state.json
+.health_state.json
+.engine.lock
+
+# ===== 回测缓存 =====
+backtest_cache/
+
+# ===== 日志 =====
+logs/
+*.log
+
+# ===== 缓存 =====
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.cache/
+*.pyc
+
+# ===== IDE =====
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# ===== 系统 =====
+.DS_Store
+Thumbs.db
+
+# ===== 备份 =====
+*.bak
+*.backup
+*.old
+*.orig
+
+# ===== 交易所数据缓存 =====
+markets_cache.json
+klines_cache.json
